@@ -1,0 +1,104 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/build-ipa.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      IPA_NAME: DisasterOcean-v3.5.ipa
+      EXPECTED_HTML_SIZE: "2365526"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode info
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Generate opaque app icons
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 tools/make_icons.py
+          file DisasterOcean/Assets.xcassets/AppIcon.appiconset/*.png
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build (unsigned, Release, arm64)
+        run: |
+          if ! xcodebuild -project DisasterOcean.xcodeproj -scheme DisasterOcean \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build-out" build > xcodebuild.log 2>&1; then
+            grep -E "error:" xcodebuild.log || true
+            tail -n 120 xcodebuild.log
+            exit 1
+          fi
+          grep -E "warning:|BUILD SUCCEEDED" xcodebuild.log || true
+          test -x build-out/DisasterOcean.app/DisasterOcean
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload "$IPA_NAME"
+          mkdir Payload
+          cp -R build-out/DisasterOcean.app Payload/
+          zip -qry "$IPA_NAME" Payload
+          ls -la "$IPA_NAME"
+
+      - name: Verify IPA contents
+        run: |
+          APP=Payload/DisasterOcean.app
+          FILEOUT="$(file "$APP/DisasterOcean")"; echo "$FILEOUT"
+          [[ "$FILEOUT" == *"Mach-O 64-bit executable arm64"* ]]
+          lipo -info "$APP/DisasterOcean"
+          test -f "$APP/index.html"
+          SZ=$(stat -f%z "$APP/index.html"); echo "index.html size: $SZ"
+          test "$SZ" = "$EXPECTED_HTML_SIZE"
+          H1=$(shasum -a 256 < "$APP/index.html"); H2=$(shasum -a 256 < DisasterOcean/index.html)
+          echo "index.html sha256 app=$H1 src=$H2"
+          test "$H1" = "$H2"
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BLD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist")
+          echo "bundle=$BID version=$VER build=$BLD name=$NAME"
+          test "$BID" = "com.disasterocean.game"
+          test "$VER" = "3.5"
+          test "$BLD" = "18"
+          plutil -p "$APP/Info.plist"
+          ls -la "$APP"
+          LS="$(ls "$APP")"; [[ "$LS" == *AppIcon* ]]
+          test -f "$APP/Assets.car"
+          otool -l "$APP/DisasterOcean" > otool.txt; grep -A4 LC_BUILD_VERSION otool.txt || true
+          unzip -l "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME" | tee "$IPA_NAME.sha256"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DisasterOcean-v3.5-ipa
+          path: |
+            ios/DisasterOcean-v3.5.ipa
+            ios/DisasterOcean-v3.5.ipa.sha256
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ios/xcodebuild.log

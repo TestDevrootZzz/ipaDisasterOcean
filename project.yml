@@ -1,0 +1,60 @@
+name: DisasterOcean
+options:
+  bundleIdPrefix: com.disasterocean
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "3.5"
+    CURRENT_PROJECT_VERSION: "18"
+    SWIFT_VERSION: "5.0"
+targets:
+  DisasterOcean:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: DisasterOcean
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: DisasterOcean
+        PRODUCT_BUNDLE_IDENTIFIER: com.disasterocean.game
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: DisasterOcean/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        ENABLE_BITCODE: NO
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+    info:
+      path: DisasterOcean/Info.plist
+      properties:
+        CFBundleDisplayName: Disaster Ocean
+        CFBundleName: Disaster Ocean
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleShortVersionString: "3.5"
+        CFBundleVersion: "18"
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: APPL
+        CFBundleDevelopmentRegion: ru
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBg
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
