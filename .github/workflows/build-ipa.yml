@@ -1,0 +1,38 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrange files
+        run: |
+          mkdir -p ios/DisasterOcean/Assets.xcassets/LaunchBg.colorset ios/DisasterOcean/Assets.xcassets/AppIcon.appiconset ios/tools
+          cp project.yml ios/
+          cp AppDelegate.swift ViewController.swift index.html ios/DisasterOcean/
+          cp icon-src.png.b64 make_icons.py ios/tools/
+          cp "Contents.json" ios/DisasterOcean/Assets.xcassets/Contents.json
+          cp "Contents (1).json" ios/DisasterOcean/Assets.xcassets/LaunchBg.colorset/Contents.json
+          cp "Contents (2).json" ios/DisasterOcean/Assets.xcassets/AppIcon.appiconset/Contents.json
+      - name: Generate icons & Xcode project
+        working-directory: ios
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 tools/make_icons.py
+          brew install xcodegen
+          xcodegen generate --spec project.yml
+      - name: Build & package IPA
+        working-directory: ios
+        run: |
+          xcodebuild -project DisasterOcean.xcodeproj -scheme DisasterOcean -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CONFIGURATION_BUILD_DIR="$PWD/build-out" build
+          mkdir -p Payload && cp -R build-out/DisasterOcean.app Payload/
+          zip -qry DisasterOcean-v3.5.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DisasterOcean-v3.5-ipa
+          path: ios/DisasterOcean-v3.5.ipa
